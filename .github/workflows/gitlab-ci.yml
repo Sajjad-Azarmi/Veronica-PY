@@ -1,0 +1,37 @@
+stages:
+  - lint
+  - test
+  - build
+  - dockerize
+  - deploy
+
+defualt:
+  image: golang:1.22-alpine
+  cache:
+    key:
+      files:
+        - go.sum
+    paths: .go/pkg/mod
+
+lint_job:
+  stage: lint
+  image: golangci/golangci-lint:latest-alpine
+
+  script:
+    - golang-ci run
+
+test_job:
+  stage: test
+  needs: ["lint"]
+
+  script:
+    - go test -v coverprofile=coverage.out ./...
+
+  artifacts:
+    paths: 
+      - coverage.out
+    expire_in: 1 week
+  rules: 
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: on_success
+  when: never

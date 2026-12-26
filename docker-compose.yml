@@ -1,0 +1,98 @@
+x-logging: &defualt-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    
+    image: company/python:1.0.6
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    logging: *defualt-logging
+
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/healthy || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    
+    expose:
+      - 8000
+
+    env_file:
+      - .env
+
+    networks:
+      - backend
+
+  postgres:
+    image: postgres:16
+
+    environment:
+      - POSTGRES_USER=${user:-admin}
+      - POSTGRES_PASSWORD=${password:-password}
+      - POSTGRES_DB=${db:-postgres}
+
+    restart: unless-stopped
+
+    logging: *defualt-logging
+
+    networks:
+      - backend
+
+    volumes:
+      - pg_data:/var/lib/postgres/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${user:-admin} -d ${db:-postgres}"]
+      interval: 1m30s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+
+  nginx:
+    image: nginx:alpine
+
+    ports:
+      - 80:80
+      - 443:443
+
+    depends_on:
+      api:
+        condition: service_healthy
+
+    logging: *defualt-logging
+
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+    networks:
+      - backend
+
+    volumes:
+      - nginx_data:/var/log/nginx
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  pg_data:
+  nginx_data:

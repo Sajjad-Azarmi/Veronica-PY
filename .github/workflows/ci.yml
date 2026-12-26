@@ -1,31 +1,46 @@
-name: CI Python
+name: CI-CD Pipeline
+
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
-
+    branches: [main]
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  linter:
+    runs_on: ubuntu-latest
 
     steps:
-      - name: checkout code
+      - name: load
         uses: actions/checkout@v4
 
-
-      - name: setup python
-        uses: actions/setup-python@v5
+      - name: install go
+        uses: actions/setup-go@v4
         with:
-          python-version: "3.12"
+          go-version: "1.22"
+          cache: true
+      - name: linting
+        run: go lint
 
 
-      - name: install dependency
-        run: pip install -r requirements.txt
+  tester:
+    runs_on: ubuntu-latest
 
+    steps:
+      - name: load
+        uses: actions/checkout@v4
 
-      - name: run tests
-        run: pytest
+      - name: install go
+        uses: actions/setup-go@v4
+        with:
+          go-version: "1.22"
+          cache: true
+      - name: linting
+        run: go test coverprofile=coverage.out
+
+      - name: artifact
+        uses: actions/upload-artifact@v4
+        with: 
+          name: coverage
+          path: coverage.out
+          
